@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Yashitha AI · Document Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #000000;
+  --bg2: #070707;
+  --bg3: #0d0d0d;
+  --glass: rgba(102,252,241,0.04);
+  --glass2: rgba(102,252,241,0.09);
+  --border: rgba(102,252,241,0.1);
+  --border2: rgba(102,252,241,0.22);
+  --beige: #66FCF1;
+  --beige2: #45e8dd;
+  --taupe: #1fc8bd;
+  --brown: #0a3d3a;
+  --text: #e4fffe;
+  --text2: #5ebebb;
+  --text3: #2a6460;
+  --accent: #66FCF1;
+  --accent-glow: rgba(102,252,241,0.14);
+  --red: #ff6b6b;
+  --green: #66FCF1;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+
+html,body{
+  min-height:100vh;
+  background:var(--bg);
+  color:var(--text);
+  font-family:'DM Sans',sans-serif;
+  overflow-x:hidden;
+}
+
+/* ---- ANIMATED BG ---- */
+#canvas-bg{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+}
+
+.noise-overlay{
+  position:fixed;inset:0;z-index:1;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  opacity:0.4;
+}
+
+.ambient-orb{
+  position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0;
+}
+.orb1{width:600px;height:600px;top:-200px;left:-200px;background:radial-gradient(circle,rgba(102,252,241,0.1),transparent 70%);}
+.orb2{width:500px;height:500px;bottom:-150px;right:-100px;background:radial-gradient(circle,rgba(102,252,241,0.07),transparent 70%);}
+.orb3{width:300px;height:300px;top:40%;left:35%;background:radial-gradient(circle,rgba(102,252,241,0.04),transparent 70%);}
+
+/* ---- LAYOUT ---- */
+.shell{
+  position:relative;z-index:10;
+  height:100vh;
+  overflow:hidden;
+  display:grid;
+  grid-template-rows:auto 1fr;
+}
+
+/* ---- NAV ---- */
+nav{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 32px;
+  border-bottom:1px solid var(--border);
+  background:rgba(0,0,0,0.85);
+  backdrop-filter:blur(24px);
+  position:sticky;top:0;z-index:100;
+}
+
+.nav-brand{
+  display:flex;align-items:center;gap:12px;
+  font-family:'Syne',sans-serif;font-weight:700;font-size:17px;color:var(--text);
+  letter-spacing:-0.3px;
+}
+
+.brand-icon{
+  width:34px;height:34px;border-radius:10px;
+  background:linear-gradient(135deg,#0a3d3a,#1fc8bd);
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;
+  box-shadow:0 0 20px rgba(102,252,241,0.15);
+}
+
+.nav-center{
+  display:flex;gap:6px;
+  background:var(--glass);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:5px;
+}
+
+.nav-tab{
+  font-size:13px;color:var(--text2);
+  padding:6px 16px;border-radius:9px;cursor:pointer;
+  transition:.2s;font-weight:400;
+  font-family:'DM Sans',sans-serif;
+  border:none;background:none;
+}
+.nav-tab.active,.nav-tab:hover{background:var(--glass2);color:var(--text);}
+.nav-tab.active{color:var(--accent);}
+
+.nav-right{
+  display:flex;align-items:center;gap:12px;
+}
+
+.status-pill{
+  display:flex;align-items:center;gap:6px;
+  font-size:12px;color:#66FCF1;
+  background:rgba(102,252,241,0.08);
+  border:1px solid rgba(102,252,241,0.15);
+  padding:6px 12px;border-radius:999px;
+  font-weight:400;
+}
+
+.status-dot{
+  width:6px;height:6px;border-radius:50%;background:#66FCF1;
+  animation:pulse-green 2s infinite;
+}
+
+@keyframes pulse-green{
+  0%,100%{opacity:1;transform:scale(1);}
+  50%{opacity:.5;transform:scale(0.8);}
+}
+
+.avatar{
+  width:34px;height:34px;border-radius:50%;
+  background:linear-gradient(135deg,#0a3d3a,#1fc8bd);
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:600;color:#66FCF1;
+  font-family:'Syne',sans-serif;
+  border:1px solid var(--border2);
+}
+
+/* ---- MAIN WORKSPACE ---- */
+.workspace{
+  display:grid;
+  grid-template-columns:300px 1fr 280px;
+  height:calc(100vh - 65px);
+  overflow:hidden;
+  min-height:0;
+}
+
+/* ---- LEFT SIDEBAR ---- */
+.sidebar-left{
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  background:rgba(0,0,0,0.6);
+  overflow-y:auto;
+  min-height:0;
+}
+
+.sidebar-section{
+  padding:20px;
+  border-bottom:1px solid var(--border);
+}
+
+.section-label{
+  font-size:10px;font-weight:500;letter-spacing:1.5px;
+  color:var(--text3);text-transform:uppercase;
+  margin-bottom:14px;
+  font-family:'Syne',sans-serif;
+}
+
+/* Upload Zone */
+.upload-zone{
+  border:1.5px dashed rgba(102,252,241,0.18);
+  border-radius:16px;
+  padding:24px 16px;
+  text-align:center;
+  background:rgba(102,252,241,0.02);
+  cursor:pointer;
+  transition:.3s;
+  position:relative;
+  overflow:hidden;
+}
+.upload-zone::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,216,187,0.04),transparent);
+  opacity:0;transition:.3s;
+}
+.upload-zone:hover{border-color:rgba(102,252,241,0.4);transform:translateY(-1px);}
+.upload-zone:hover::before{opacity:1;}
+
+.upload-icon{
+  font-size:28px;margin-bottom:10px;
+  display:block;
+}
+.upload-zone input{display:none;}
+.upload-title{font-size:13px;font-weight:500;color:#45e8dd;margin-bottom:4px;}
+.upload-sub{font-size:11px;color:var(--text3);}
+
+.upload-btn{
+  margin-top:14px;
+  width:100%;padding:11px;
+  border-radius:12px;border:none;cursor:pointer;
+  background:linear-gradient(135deg,#0a3d3a,#1fc8bd);
+  color:#66FCF1;font-size:13px;font-weight:500;
+  font-family:'DM Sans',sans-serif;
+  transition:.25s;
+  position:relative;overflow:hidden;
+}
+.upload-btn::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,0.1),transparent);
+  opacity:0;transition:.2s;
+}
+.upload-btn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(102,252,241,0.15);}
+.upload-btn:hover::after{opacity:1;}
+.upload-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+
+.upload-status{
+  margin-top:10px;font-size:11px;color:var(--text3);line-height:1.5;
+  text-align:center;
+}
+
+/* Doc List */
+.doc-list{display:flex;flex-direction:column;gap:8px;}
+
+.doc-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 12px;border-radius:12px;
+  background:var(--glass);border:1px solid var(--border);
+  cursor:pointer;transition:.2s;
+}
+.doc-item:hover{background:var(--glass2);border-color:var(--border2);}
+.doc-item.active{background:rgba(102,252,241,0.05);border-color:rgba(102,252,241,0.2);}
+.doc-icon{font-size:18px;}
+.doc-info{flex:1;min-width:0;}
+.doc-name{font-size:12px;font-weight:500;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.doc-meta{font-size:10px;color:var(--text3);}
+
+/* Tips box */
+.tips-card{
+  padding:14px;border-radius:14px;
+  background:rgba(102,252,241,0.03);
+  border:1px solid rgba(102,252,241,0.1);
+}
+.tips-title{font-size:11px;font-weight:500;color:#45e8dd;margin-bottom:8px;}
+.tips-text{font-size:11px;color:var(--text3);line-height:1.6;}
+.tips-chip{
+  display:inline-block;margin-top:8px;
+  padding:5px 10px;border-radius:8px;
+  background:rgba(102,252,241,0.06);border:1px solid rgba(102,252,241,0.15);
+  font-size:11px;color:#45e8dd;cursor:pointer;transition:.2s;
+}
+.tips-chip:hover{background:rgba(102,252,241,0.12);color:#66FCF1;}
+
+/* ---- CHAT CENTER ---- */
+.chat-center{
+  display:flex;flex-direction:column;
+  background:transparent;
+  position:relative;
+  min-height:0;
+  overflow:hidden;
+}
+
+.chat-topbar{
+  padding:16px 24px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  background:rgba(0,0,0,0.5);backdrop-filter:blur(12px);
+}
+
+.chat-title-group{display:flex;flex-direction:column;}
+.chat-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--text);}
+.chat-subtitle{font-size:12px;color:var(--text3);margin-top:1px;}
+
+.topbar-actions{display:flex;gap:8px;}
+.icon-btn{
+  width:32px;height:32px;border-radius:9px;
+  background:var(--glass);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:.2s;font-size:15px;color:var(--text2);
+}
+.icon-btn:hover{background:var(--glass2);border-color:var(--border2);color:var(--text);}
+
+/* Messages */
+.messages{
+  flex:1;overflow-y:auto;
+  min-height:0;
+  padding:28px 28px 12px;
+  display:flex;flex-direction:column;gap:20px;
+  scroll-behavior:smooth;
+}
+
+.messages::-webkit-scrollbar{width:4px;}
+.messages::-webkit-scrollbar-track{background:transparent;}
+.messages::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:4px;}
+.messages::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,0.15);}
+
+/* Hero greeting */
+.hero-greeting{
+  text-align:center;padding:32px 20px 8px;
+}
+.hero-logo{
+  width:64px;height:64px;border-radius:20px;
+  background:linear-gradient(135deg,#0a3d3a,#1fc8bd);
+  display:flex;align-items:center;justify-content:center;
+  font-size:28px;margin:0 auto 18px;
+  box-shadow:0 0 40px rgba(102,252,241,0.18),0 0 80px rgba(102,252,241,0.08);
+  animation:float 4s ease-in-out infinite;
+}
+@keyframes float{
+  0%,100%{transform:translateY(0);}
+  50%{transform:translateY(-6px);}
+}
+.hero-title{
+  font-family:'Syne',sans-serif;font-size:26px;font-weight:800;
+  color:var(--text);margin-bottom:8px;letter-spacing:-0.5px;
+  line-height:1.2;
+}
+.hero-title span{
+  background:linear-gradient(135deg,#66FCF1,#1fc8bd);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.hero-sub{font-size:14px;color:var(--text2);line-height:1.6;max-width:400px;margin:0 auto;}
+
+/* Suggestion chips */
+.suggestion-row{
+  display:flex;flex-wrap:wrap;gap:8px;justify-content:center;
+  padding:16px 0;
+}
+.suggestion-chip{
+  padding:8px 14px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--border2);
+  font-size:12px;color:var(--text2);cursor:pointer;transition:.2s;
+  font-family:'DM Sans',sans-serif;
+}
+.suggestion-chip:hover{background:var(--glass2);color:#66FCF1;border-color:rgba(102,252,241,0.3);}
+
+/* Message bubbles */
+.msg-row{display:flex;gap:10px;align-items:flex-end;max-width:85%;}
+.msg-row.user{align-self:flex-end;flex-direction:row-reverse;}
+.msg-row.ai{align-self:flex-start;}
+.msg-row.system-row{align-self:center;max-width:100%;}
+
+.msg-avatar{
+  width:28px;height:28px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:12px;
+}
+.msg-avatar.ai-av{background:linear-gradient(135deg,#0a3d3a,#1fc8bd);color:#66FCF1;}
+.msg-avatar.user-av{background:rgba(102,252,241,0.08);
+  border:1px solid rgba(102,252,241,0.2);color:#66FCF1;}
+
+.bubble{
+  padding:13px 16px;border-radius:18px;
+  font-size:14px;line-height:1.65;
+  white-space:pre-wrap;word-break:break-word;
+}
+.bubble.ai{
+  background:var(--bg3);border:1px solid var(--border);
+  color:var(--text);border-bottom-left-radius:5px;
+}
+.bubble.user{
+  background:linear-gradient(135deg,rgba(10,61,58,0.9),rgba(31,200,189,0.3));
+  border:1px solid rgba(102,252,241,0.18);
+  color:#66FCF1;border-bottom-right-radius:5px;
+}
+.bubble.system{
+  background:rgba(107,203,138,0.1);
+  border:1px solid rgba(107,203,138,0.2);
+  color:#86efac;font-size:12px;
+  border-radius:999px;padding:7px 16px;
+  text-align:center;
+}
+
+/* Typing indicator */
+.typing-bubble{
+  display:flex;align-items:center;gap:4px;
+  padding:13px 16px;border-radius:18px;border-bottom-left-radius:5px;
+  background:var(--bg3);border:1px solid var(--border);
+}
+.typing-dot{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--taupe);
+  animation:typing-bounce 1.2s ease-in-out infinite;
+}
+.typing-dot:nth-child(2){animation-delay:.15s;}
+.typing-dot:nth-child(3){animation-delay:.3s;}
+@keyframes typing-bounce{
+  0%,60%,100%{transform:translateY(0);opacity:.4;}
+  30%{transform:translateY(-6px);opacity:1;}
+}
+
+/* Input area */
+.input-dock{
+  padding:20px 28px 20px;
+  background:rgba(0,0,0,0.6);
+  border-top:1px solid var(--border);
+  backdrop-filter:blur(20px);
+}
+
+.input-row{
+  display:flex;align-items:center;gap:10px;
+  background:var(--bg3);
+  border:1px solid var(--border2);
+  border-radius:18px;
+  padding:10px 14px;
+  transition:.3s;
+}
+.input-row:focus-within{
+  border-color:rgba(102,252,241,0.35);
+  box-shadow:0 0 0 4px rgba(102,252,241,0.06);
+}
+
+.attach-btn{
+  width:32px;height:32px;border-radius:10px;
+  background:none;border:none;cursor:pointer;
+  color:var(--text3);font-size:16px;transition:.2s;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.attach-btn:hover{color:var(--beige2);}
+
+.chat-input{
+  flex:1;background:none;border:none;outline:none;
+  color:var(--text);font-size:14px;font-family:'DM Sans',sans-serif;
+  resize:none;line-height:1.5;min-height:22px;max-height:120px;
+  padding:0;
+}
+.chat-input::placeholder{color:var(--text3);}
+
+.mic-btn{
+  width:32px;height:32px;border-radius:10px;
+  background:none;border:none;cursor:pointer;
+  color:var(--text3);font-size:16px;transition:.2s;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.mic-btn:hover{color:var(--beige2);}
+
+.send-btn{
+  width:36px;height:36px;border-radius:12px;
+  background:linear-gradient(135deg,#0a3d3a,#1fc8bd);
+  border:none;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;color:var(--beige);flex-shrink:0;
+  transition:.25s;
+  box-shadow:0 4px 14px rgba(102,252,241,0.15);
+}
+.send-btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(102,252,241,0.25);}
+.send-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+
+.input-hint{
+  font-size:11px;color:var(--text3);margin-top:8px;text-align:center;
+}
+
+/* ---- RIGHT SIDEBAR ---- */
+.sidebar-right{
+  border-left:1px solid var(--border);
+  display:flex;flex-direction:column;
+  background:rgba(0,0,0,0.5);
+  overflow-y:auto;
+  min-height:0;
+}
+
+.sidebar-right::-webkit-scrollbar{width:3px;}
+.sidebar-right::-webkit-scrollbar-thumb{background:var(--border);}
+
+.rs-section{padding:20px;border-bottom:1px solid var(--border);}
+
+.model-card{
+  padding:14px;border-radius:14px;
+  background:var(--glass);border:1px solid var(--border);
+}
+.model-top{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.model-badge{
+  width:32px;height:32px;border-radius:9px;
+  background:linear-gradient(135deg,rgba(10,61,58,0.8),rgba(31,200,189,0.3));
+  display:flex;align-items:center;justify-content:center;font-size:14px;
+  border:1px solid rgba(102,252,241,0.12);
+}
+.model-name{font-size:13px;font-weight:500;color:#e4fffe;}
+.model-ver{font-size:11px;color:var(--text3);}
+
+.model-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;}
+.stat-cell{
+  padding:10px;border-radius:10px;
+  background:rgba(255,255,255,0.025);
+  text-align:center;
+}
+.stat-val{font-size:16px;font-weight:600;font-family:'Syne',sans-serif;color:#66FCF1;}
+.stat-lbl{font-size:10px;color:var(--text3);margin-top:2px;}
+
+/* History list */
+.history-list{display:flex;flex-direction:column;gap:6px;}
+.hist-item{
+  padding:10px 12px;border-radius:11px;
+  background:var(--glass);border:1px solid var(--border);
+  cursor:pointer;transition:.2s;
+}
+.hist-item:hover{background:var(--glass2);}
+.hist-q{font-size:12px;color:var(--text2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hist-time{font-size:10px;color:var(--text3);margin-top:3px;}
+
+/* ---- FOOTER ---- */
+footer{
+  position:relative;z-index:10;
+  text-align:center;padding:14px;
+  border-top:1px solid var(--border);
+  font-size:11px;color:var(--text3);
+  background:rgba(0,0,0,0.9);
+  backdrop-filter:blur(12px);
+}
+
+/* ---- MOBILE ---- */
+@media(max-width:900px){
+  .workspace{
+    grid-template-columns:1fr;
+    grid-template-rows:auto 1fr;
+    height:auto;min-height:calc(100vh - 65px);
+  }
+  .sidebar-left{
+    border-right:none;border-bottom:1px solid var(--border);
+    flex-direction:row;overflow-x:auto;overflow-y:hidden;
+    padding:0;
+  }
+  .sidebar-left::-webkit-scrollbar{height:3px;}
+  .sidebar-section{
+    min-width:260px;flex-shrink:0;
+    border-bottom:none;border-right:1px solid var(--border);
+  }
+  .sidebar-right{display:none;}
+  .chat-center{min-height:70vh;}
+  .nav-center{display:none;}
+  .workspace{overflow:visible;}
+  .messages{max-height:55vh;overflow-y:auto;}
+}
+
+@media(max-width:600px){
+  nav{padding:14px 18px;}
+  .messages{padding:20px 16px 8px;}
+  .input-dock{padding:14px 16px;}
+  .chat-topbar{padding:12px 16px;}
+  .hero-title{font-size:20px;}
+}
+
+/* Entry animations */
+@keyframes fadeUp{
+  from{opacity:0;transform:translateY(16px);}
+  to{opacity:1;transform:translateY(0);}
+}
+.fade-up{animation:fadeUp .5s ease forwards;}
+.fade-up-delay{animation:fadeUp .5s ease .15s both;}
+
+/* Toast */
+.toast{
+  position:fixed;bottom:80px;left:50%;transform:translateX(-50%);
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:12px;padding:10px 18px;font-size:13px;
+  color:var(--text2);z-index:999;
+  animation:fadeUp .3s ease forwards;
+  box-shadow:0 8px 32px rgba(0,0,0,0.4);
+  pointer-events:none;
+}
+</style>
+</head>
+<body>
+
+<canvas id="canvas-bg"></canvas>
+<div class="noise-overlay"></div>
+<div class="ambient-orb orb1"></div>
+<div class="ambient-orb orb2"></div>
+<div class="ambient-orb orb3"></div>
+
+<div class="shell">
+  <!-- NAV -->
+  <nav>
+    <div class="nav-brand">
+      <div class="brand-icon">✦</div>
+      Yashitha AI
+    </div>
+    <div class="nav-center">
+      <button class="nav-tab active" onclick="switchTab(this,'chat')">Chat</button>
+      <button class="nav-tab" onclick="switchTab(this,'docs')">Documents</button>
+      <button class="nav-tab" onclick="switchTab(this,'settings')">Settings</button>
+    </div>
+    <div class="nav-right">
+      <div class="status-pill"><div class="status-dot"></div>AI Online</div>
+      <div class="avatar">👤</div>
+    </div>
+  </nav>
+
+  <!-- WORKSPACE -->
+  <div class="workspace">
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar-left">
+
+      <div class="sidebar-section">
+        <div class="section-label">Upload Document</div>
+        <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+          <span class="upload-icon">📄</span>
+          <div class="upload-title" id="fileLabel">Drop PDF or TXT here</div>
+          <div class="upload-sub">or click to browse</div>
+          <input type="file" id="fileInput" accept=".pdf,.txt"/>
+        </div>
+        <button class="upload-btn" id="uploadBtn" onclick="uploadFile()">Upload &amp; Index Document</button>
+        <div class="upload-status" id="uploadStatus">No document selected.</div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-label">Active Documents</div>
+        <div class="doc-list" id="docList">
+          <div class="doc-item active">
+            <div class="doc-icon">📘</div>
+            <div class="doc-info">
+              <div class="doc-name">No documents yet</div>
+              <div class="doc-meta">Upload above to get started</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="tips-card">
+          <div class="tips-title">💡 Pro tip</div>
+          <div class="tips-text">After uploading, start with:<br/>
+            <em>"What is this document about?"</em>
+          </div>
+          <div class="suggestion-row" style="justify-content:flex-start;padding:8px 0 0;">
+            <div class="tips-chip" onclick="fillInput('Summarize the key points')">Summarize key points</div>
+            <div class="tips-chip" onclick="fillInput('What are the main topics?')">Main topics</div>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- CHAT CENTER -->
+    <main class="chat-center">
+      <div class="chat-topbar">
+        <div class="chat-title-group">
+          <div class="chat-title">Document Intelligence</div>
+          <div class="chat-subtitle">Ask anything from your uploaded files</div>
+        </div>
+        <div class="topbar-actions">
+          <div class="icon-btn" title="Clear chat" onclick="clearChat()">🗑️</div>
+          <div class="icon-btn" title="Export">📤</div>
+          <div class="icon-btn" title="Settings">⚙️</div>
+        </div>
+      </div>
+
+      <div class="messages" id="chatBox">
+        <div class="hero-greeting fade-up">
+          <div class="hero-logo">✦</div>
+          <div class="hero-title">Hello, <span>Welcome</span> 👋</div>
+          <div class="hero-sub">Upload a document and I'll answer any question from its content using AI-powered RAG retrieval.</div>
+        </div>
+        <div class="suggestion-row fade-up-delay">
+          <div class="suggestion-chip" onclick="fillInput('What is this document about?')">What is this about?</div>
+          <div class="suggestion-chip" onclick="fillInput('Give me a summary')">Summarize it</div>
+          <div class="suggestion-chip" onclick="fillInput('List the key points')">Key points</div>
+          <div class="suggestion-chip" onclick="fillInput('What are the conclusions?')">Conclusions</div>
+        </div>
+      </div>
+
+      <div class="input-dock">
+        <div class="input-row">
+          <button class="attach-btn" title="Attach file" onclick="document.getElementById('fileInput').click()">📎</button>
+          <textarea
+            class="chat-input"
+            id="questionInput"
+            placeholder="Ask anything about your document…"
+            rows="1"
+            onkeydown="handleKey(event)"
+            oninput="autoResize(this)"
+          ></textarea>
+          <button class="mic-btn" title="Voice input">🎙️</button>
+          <button class="send-btn" id="sendBtn" onclick="sendQuestion()" title="Send">
+            ➤
+          </button>
+        </div>
+        <div class="input-hint">Press Enter to send · Shift+Enter for new line</div>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR -->
+    <aside class="sidebar-right">
+
+      <div class="rs-section">
+        <div class="section-label">AI Model</div>
+        <div class="model-card">
+          <div class="model-top">
+            <div class="model-badge">🤖</div>
+            <div>
+              <div class="model-name">RAG Assistant</div>
+              <div class="model-ver">OpenAI Embeddings</div>
+            </div>
+          </div>
+          <div class="model-stats">
+            <div class="stat-cell">
+              <div class="stat-val" id="statChunks">0</div>
+              <div class="stat-lbl">Chunks</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-val" id="statMsgs">0</div>
+              <div class="stat-lbl">Messages</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-val" id="statDocs">0</div>
+              <div class="stat-lbl">Documents</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-val">PG</div>
+              <div class="stat-lbl">Vector DB</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rs-section">
+        <div class="section-label">Recent Questions</div>
+        <div class="history-list" id="historyList">
+          <div class="hist-item">
+            <div class="hist-q" style="color:var(--text3)">No history yet</div>
+            <div class="hist-time">Start chatting to build history</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rs-section">
+        <div class="section-label">Stack</div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);">
+            <span style="font-size:14px;">⚡</span> FastAPI Backend
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);">
+            <span style="font-size:14px;">🐘</span> PostgreSQL + pgvector
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);">
+            <span style="font-size:14px;">🧠</span> OpenAI Embeddings
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);">
+            <span style="font-size:14px;">🔍</span> Semantic Retrieval
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+  </div><!-- /workspace -->
+
+</div><!-- /shell -->
+
+<footer style="position:fixed;bottom:0;left:0;right:0;z-index:200;">
+  © 2026 Yashitha Malan Hettiarachchi. All rights reserved.
+</footer>
+
+<script>
+// ---- CONFIG ----
+const API_URL = "http://127.0.0.1:8000";
+
+// ---- STATE ----
+let msgCount = 0;
+let docCount = 0;
+let totalChunks = 0;
+let questionHistory = [];
+
+// ---- CANVAS PARTICLE BG ----
+(function(){
+  const canvas = document.getElementById('canvas-bg');
+  const ctx = canvas.getContext('2d');
+  let W, H, particles = [], animId;
+  const COLORS = ['rgba(102,252,241,', 'rgba(69,232,221,', 'rgba(31,200,189,'];
+
+  function resize(){
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  function initParticles(){
+    particles = [];
+    const count = Math.min(60, Math.floor(W*H/18000));
+    for(let i=0;i<count;i++) spawn(true);
+  }
+
+  function spawn(rand=false){
+    return particles.push({
+      x: rand ? Math.random()*W : Math.random()*W,
+      y: rand ? Math.random()*H : H + 10,
+      r: Math.random()*1.5 + 0.3,
+      vx: (Math.random()-0.5)*0.15,
+      vy: -(Math.random()*0.3+0.1),
+      alpha: Math.random()*0.5+0.05,
+      color: COLORS[Math.floor(Math.random()*COLORS.length)]
+    });
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(102,252,241,0.025)';
+    ctx.lineWidth = 0.5;
+    const gSize = 80;
+    for(let x=0;x<W;x+=gSize){ ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke(); }
+    for(let y=0;y<H;y+=gSize){ ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke(); }
+
+    // Particles
+    for(let i=particles.length-1;i>=0;i--){
+      const p = particles[i];
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle = p.color + p.alpha + ')';
+      ctx.fill();
+      p.x += p.vx; p.y += p.vy;
+      if(p.y < -10 || p.x < -10 || p.x > W+10) particles.splice(i,1);
+    }
+    if(particles.length < 50) spawn();
+    animId = requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', ()=>{ resize(); initParticles(); });
+  resize(); initParticles(); draw();
+})();
+
+// ---- UI HELPERS ----
+function scrollToBottom(){
+  const box = document.getElementById('chatBox');
+  box.scrollTop = box.scrollHeight;
+}
+
+function autoResize(el){
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function handleKey(e){
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendQuestion(); }
+}
+
+function fillInput(text){
+  const inp = document.getElementById('questionInput');
+  inp.value = text;
+  inp.focus();
+  autoResize(inp);
+}
+
+function switchTab(el, tab){
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function clearChat(){
+  const box = document.getElementById('chatBox');
+  box.innerHTML = `
+    <div class="hero-greeting fade-up">
+      <div class="hero-logo">✦</div>
+      <div class="hero-title">Hello, <span>Welcome</span> 👋</div>
+      <div class="hero-sub">Upload a document and I'll answer any question from its content using AI-powered RAG retrieval.</div>
+    </div>
+    <div class="suggestion-row fade-up-delay">
+      <div class="suggestion-chip" onclick="fillInput('What is this document about?')">What is this about?</div>
+      <div class="suggestion-chip" onclick="fillInput('Give me a summary')">Summarize it</div>
+      <div class="suggestion-chip" onclick="fillInput('List the key points')">Key points</div>
+      <div class="suggestion-chip" onclick="fillInput('What are the conclusions?')">Conclusions</div>
+    </div>`;
+  msgCount = 0;
+  questionHistory = [];
+  updateStats();
+  updateHistory();
+  showToast('Chat cleared');
+}
+
+function showToast(msg){
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 2500);
+}
+
+// ---- STATS ----
+function updateStats(){
+  document.getElementById('statMsgs').textContent = msgCount;
+  document.getElementById('statDocs').textContent = docCount;
+  document.getElementById('statChunks').textContent = totalChunks;
+}
+
+// ---- HISTORY ----
+function updateHistory(){
+  const list = document.getElementById('historyList');
+  if(questionHistory.length === 0){
+    list.innerHTML = `<div class="hist-item"><div class="hist-q" style="color:var(--text3)">No history yet</div><div class="hist-time">Start chatting</div></div>`;
+    return;
+  }
+  list.innerHTML = questionHistory.slice(-6).reverse().map(q=>`
+    <div class="hist-item" onclick="fillInput('${q.text.replace(/'/g,"\\'")}')">
+      <div class="hist-q">${q.text}</div>
+      <div class="hist-time">${q.time}</div>
+    </div>`).join('');
+}
+
+// ---- ADD MESSAGE ----
+function addMessage(type, text){
+  const box = document.getElementById('chatBox');
+
+  if(type === 'system'){
+    const div = document.createElement('div');
+    div.className = 'msg-row system-row';
+    div.innerHTML = `<div class="bubble system">${text}</div>`;
+    box.appendChild(div);
+    scrollToBottom(); return;
+  }
+
+  const row = document.createElement('div');
+  row.className = `msg-row ${type} fade-up`;
+
+  if(type === 'ai'){
+    row.innerHTML = `
+      <div class="msg-avatar ai-av">✦</div>
+      <div class="bubble ai">${text}</div>`;
+  } else {
+    row.innerHTML = `
+      <div class="msg-avatar user-av">👤</div>
+      <div class="bubble user">${text}</div>`;
+  }
+
+  box.appendChild(row);
+  msgCount++;
+  updateStats();
+  scrollToBottom();
+}
+
+// ---- TYPING INDICATOR ----
+function showTyping(){
+  const box = document.getElementById('chatBox');
+  const row = document.createElement('div');
+  row.id = 'typing-indicator';
+  row.className = 'msg-row ai fade-up';
+  row.innerHTML = `
+    <div class="msg-avatar ai-av">✦</div>
+    <div class="typing-bubble">
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+    </div>`;
+  box.appendChild(row);
+  scrollToBottom();
+}
+
+function hideTyping(){
+  const el = document.getElementById('typing-indicator');
+  if(el) el.remove();
+}
+
+// ---- UPLOAD DOCS LIST ----
+function addDocToList(filename, chunks){
+  const list = document.getElementById('docList');
+  const existing = list.querySelector('[data-placeholder]');
+  if(existing) existing.remove();
+
+  const item = document.createElement('div');
+  item.className = 'doc-item active';
+  item.innerHTML = `
+    <div class="doc-icon">📄</div>
+    <div class="doc-info">
+      <div class="doc-name">${filename}</div>
+      <div class="doc-meta">${chunks} chunks · indexed</div>
+    </div>`;
+  list.appendChild(item);
+  docCount++;
+  updateStats();
+}
+
+// ---- FILE HANDLING ----
+const fileInput = document.getElementById('fileInput');
+const fileLabel = document.getElementById('fileLabel');
+
+fileInput.addEventListener('change', ()=>{
+  const f = fileInput.files[0];
+  fileLabel.textContent = f ? `📄 ${f.name}` : 'Drop PDF or TXT here';
+  document.getElementById('uploadStatus').textContent = f ? 'Ready to upload.' : 'No document selected.';
+});
+
+// Drag & drop
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e=>{ e.preventDefault(); dz.style.borderColor='rgba(102,252,241,0.5)'; });
+dz.addEventListener('dragleave', ()=>{ dz.style.borderColor=''; });
+dz.addEventListener('drop', e=>{
+  e.preventDefault(); dz.style.borderColor='';
+  const f = e.dataTransfer.files[0];
+  if(f && (f.name.endsWith('.pdf')||f.name.endsWith('.txt'))){
+    const dt = new DataTransfer(); dt.items.add(f);
+    fileInput.files = dt.files;
+    fileLabel.textContent = `📄 ${f.name}`;
+    document.getElementById('uploadStatus').textContent = 'Ready to upload.';
+  }
+});
+
+// ---- UPLOAD ----
+async function uploadFile(){
+  const file = fileInput.files[0];
+  const btn = document.getElementById('uploadBtn');
+  const status = document.getElementById('uploadStatus');
+
+  if(!file){ addMessage('ai','Please choose a PDF or TXT file first.'); return; }
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  btn.disabled = true; btn.textContent = '⏳ Indexing…';
+  status.textContent = 'Creating embeddings…';
+
+  try{
+    const res = await fetch(`${API_URL}/upload`, { method:'POST', body:formData });
+    const text = await res.text();
+    let data;
+    try{ data = JSON.parse(text); }
+    catch{ addMessage('ai','Backend returned a non-JSON error. Check your terminal.'); return; }
+
+    if(res.ok){
+      totalChunks += data.chunks_created || 0;
+      status.textContent = `Indexed ${data.chunks_created} chunks.`;
+      addMessage('system', `✅ ${data.filename} uploaded — ${data.chunks_created} chunks created`);
+      addDocToList(data.filename, data.chunks_created);
+    } else {
+      status.textContent = data.detail || 'Upload failed.';
+      addMessage('ai', `❌ Upload failed: ${data.detail}`);
+    }
+  } catch(err){
+    addMessage('ai', '❌ Upload error: ' + err.message);
+    status.textContent = 'Upload failed.';
+  }
+
+  btn.disabled = false; btn.textContent = 'Upload & Index Document';
+}
+
+// ---- SEND ----
+async function sendQuestion(){
+  const input = document.getElementById('questionInput');
+  const btn = document.getElementById('sendBtn');
+  const question = input.value.trim();
+  if(!question) return;
+
+  addMessage('user', question);
+  questionHistory.push({ text: question, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) });
+  updateHistory();
+
+  input.value = ''; input.style.height = 'auto';
+  btn.disabled = true;
+  showTyping();
+
+  try{
+    const res = await fetch(`${API_URL}/ask`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ question })
+    });
+    const text = await res.text();
+    let data;
+    try{ data = JSON.parse(text); }
+    catch{ hideTyping(); addMessage('ai','❌ Backend crashed. Check the uvicorn terminal.'); return; }
+
+    hideTyping();
+    if(res.ok){ addMessage('ai', data.answer); }
+    else { addMessage('ai', `❌ Error: ${data.detail || data.answer}`); }
+  } catch(err){
+    hideTyping();
+    addMessage('ai', '❌ Network error: ' + err.message);
+  }
+
+  btn.disabled = false;
+}
+</script>
+</body>
+</html>
