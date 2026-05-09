@@ -24,15 +24,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
-base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-frontend_path = os.path.join(base_dir, "frontend")
-frontend_file = os.path.join(frontend_path, "index.html")
-
-print("Frontend path:", frontend_path)
-
-
-app.mount("/static", StaticFiles(directory=frontend_path), name="static")
+#
+# base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# frontend_path = os.path.join(base_dir, "frontend")
+# frontend_file = os.path.join(frontend_path, "index.html")
+#
+# print("Frontend path:", frontend_path)
+#
+#
+# app.mount("/static", StaticFiles(directory=frontend_path), name="static")
 
 
 @app.on_event("startup")
@@ -53,11 +53,11 @@ class QuestionResponse(BaseModel):
 def home():
     return {"message": "AI Portfolio API is running!"}
 
-
-@app.get("/app", response_class=HTMLResponse)
-def get_frontend():
-    with open(frontend_file, "r", encoding="utf-8") as f:
-        return f.read()
+#
+# @app.get("/app", response_class=HTMLResponse)
+# def get_frontend():
+#     with open(frontend_file, "r", encoding="utf-8") as f:
+#         return f.read()
 
 
 @app.post("/upload")
