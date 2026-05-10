@@ -35,9 +35,9 @@ app.add_middleware(
 # app.mount("/static", StaticFiles(directory=frontend_path), name="static")
 
 
-@app.on_event("startup")
-def startup():
-    init_db()
+# @app.on_event("startup")
+# def startup():
+#     init_db()
 
 
 class QuestionRequest(BaseModel):
